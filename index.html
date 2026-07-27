@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random GitHub Project Finder</title>
+    <style>
+        :root {
+            --primary-color: #2ea44f;
+            --primary-hover: #2c974b;
+            --bg-color: #f6f8fa;
+            --card-bg: #ffffff;
+            --text-main: #24292f;
+            --text-muted: #57606a;
+            --border-color: #d0d7de;
+            --error-color: #cf222e;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        h1 {
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        select, button {
+            padding: 8px 12px;
+            font-size: 14px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            outline: none;
+        }
+
+        select {
+            background-color: #fff;
+            cursor: pointer;
+            min-width: 150px;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            background-color: var(--border-color);
+            cursor: not-allowed;
+        }
+
+        #result {
+            display: none;
+            text-align: left;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .repo-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-decoration: none;
+            color: #0969da;
+            display: block;
+        }
+
+        .repo-title:hover {
+            text-decoration: underline;
+        }
+
+        .repo-desc {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+
+        .repo-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .badge {
+            background-color: #eff1f3;
+            padding: 2px 8px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        #error {
+            display: none;
+            color: var(--error-color);
+            font-size: 14px;
+            margin-bottom: 1rem;
+            padding: 10px;
+            background-color: #ffebe9;
+            border-radius: 6px;
+            border: 1px solid rgba(207, 34, 46, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Find a Random Project</h1>
+        
+        <div class="controls">
+            <select id="langSelect">
+                <option value="JavaScript">JavaScript</option>
+                <option value="Python">Python</option>
+                <option value="Rust">Rust</option>
+                <option value="Go">Go</option>
+                <option value="TypeScript">TypeScript</option>
+                <option value="Java">Java</option>
+                <option value="C++">C++</option>
+                <option value="C#">C#</option>
+                <option value="Ruby">Ruby</option>
+                <option value="Elixir">Elixir</option>
+                <option value="Swift">Swift</option>
+            </select>
+            <button id="findBtn">Find Random Project</button>
+        </div>
+
+        <div id="error"></div>
+
+        <div id="result">
+            <a id="repoLink" class="repo-title" target="_blank" rel="noopener noreferrer"></a>
+            <p id="repoDesc" class="repo-desc"></p>
+            <div class="repo-meta">
+                <span id="repoStars" class="badge"></span>
+                <span id="repoLang" class="badge"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const findBtn = document.getElementById('findBtn');
+        const langSelect = document.getElementById('langSelect');
+        const resultDiv = document.getElementById('result');
+        const errorDiv = document.getElementById('error');
+        
+        const repoLink = document.getElementById('repoLink');
+        const repoDesc = document.getElementById('repoDesc');
+        const repoStars = document.getElementById('repoStars');
+        const repoLang = document.getElementById('repoLang');
+
+        async function fetchRandomProject() {
+            const lang = langSelect.value;
+            const randomPage = Math.floor(Math.random() * 10) + 1;
+            const url = `https://api.github.com/search/repositories?q=language:${encodeURIComponent(lang)}&per_page=100&page=${randomPage}`;
+
+            // Reset UI
+            errorDiv.style.display = 'none';
+            resultDiv.style.display = 'none';
+            findBtn.disabled = true;
+            findBtn.textContent = 'Searching...';
+
+            try {
+                const response = await fetch(url);
+                
+                if (!response.ok) {
+                    if (response.status === 403) {
+                        throw new Error('GitHub API rate limit reached. Please try again later.');
+                    }
+                    throw new Error(`API Error: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                if (!data.items || data.items.length === 0) {
+                    throw new Error('No projects found for this language in the random sample.');
+                }
+
+                // Pick a random item from the returned 100
+                const randomRepo = data.items[Math.floor(Math.random() * data.items.length)];
+
+                displayProject(randomRepo);
+            } catch (err) {
+                showError(err.message);
+            } finally {
+                findBtn.disabled = false;
+                findBtn.textContent = 'Find Random Project';
+            }
+        }
+
+        function displayProject(repo) {
+            repoLink.href = repo.html_url;
+            repoLink.textContent = repo.full_name;
+            repoDesc.textContent = repo.description || 'No description provided.';
+            repoStars.textContent = `⭐ ${repo.stargazers_count.toLocaleString()}`;
+            repoLang.textContent = `Language: ${repo.language || 'Unknown'}`;
+            
+            resultDiv.style.display = 'block';
+        }
+
+        function showError(msg) {
+            errorDiv.textContent = msg;
+            errorDiv.style.display = 'block';
+        }
+
+        findBtn.addEventListener('click', fetchRandomProject);
+    </script>
+</body>
+</html>
